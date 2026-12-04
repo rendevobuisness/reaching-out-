@@ -2,8 +2,11 @@
 
 A responsive, local-first lead discovery and outreach workspace. Static site with no build step.
 
-## GitHub Pages deployment
-Open **Settings → Pages → Deploy from a branch**, choose **main** and **/(root)**, then Save. The site URL is https://wadietaghzouti20-dot.github.io/reaching-out-/
+## Publish with GitHub Pages
+1. Open repository **Settings → Pages**.
+2. Under Build and deployment, set Source to **GitHub Actions**.
+3. The included workflow deploys the site on pushes to `main`.
+4. Once the Actions run succeeds, open https://wadietaghzouti20-dot.github.io/reaching-out-/
 
 ## Features
 - Dashboard and live lead statistics
