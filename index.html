@@ -20,6 +20,7 @@
 <button data-view="leads"><span class="ico">◎</span>Leads</button>
 <button data-view="finder"><span class="ico">⌕</span>Find businesses</button>
 <button data-view="campaigns"><span class="ico">➤</span>Campaigns</button>
+<button data-view="automation"><span class="ico">⚡</span>WhatsApp automation</button>
 <button data-view="templates"><span class="ico">▤</span>Message templates</button>
 <button data-view="analytics"><span class="ico">▥</span>Analytics</button>
 <button data-view="settings"><span class="ico">⚙</span>Settings & data</button>
@@ -71,6 +72,16 @@
 <div class="card"><div class="stat-head">Customers</div><div class="stat-value" id="a-customer">0</div><div class="stat-foot">Status: Customer</div></div>
 <div class="card"><div class="stat-head">Not interested</div><div class="stat-value" id="a-no">0</div><div class="stat-foot">Status: Not interested</div></div>
 </div><div class="grid two"><div class="card"><div class="section-title"><h2>Status distribution</h2></div><div id="status-breakdown" class="kpi-list"></div></div><div class="card"><div class="section-title"><h2>Channel readiness</h2></div><div class="kpi-list"><div class="kpi"><span>Email address recorded</span><b id="email-count">0</b></div><div class="track"><i id="email-bar"></i></div><div class="kpi"><span>Phone number recorded</span><b id="phone-count">0</b></div><div class="track"><i id="phone-bar"></i></div><div class="kpi"><span>Website recorded</span><b id="web-count">0</b></div><div class="track"><i id="web-bar"></i></div></div></div></div>
+</section>
+<section class="view" id="view-automation">
+<div class="card"><div class="section-title"><h2>WhatsApp Business autopilot</h2><span>Official Cloud API · opt-in only</span></div>
+<p class="hint">Connect your secured Worker and Meta WhatsApp Business number. The background worker can send an approved template automatically, but only to contacts who explicitly agreed to receive WhatsApp messages from you. A public business phone number is not consent.</p>
+<div class="form-grid"><label class="wide">Worker API URL<input class="field" id="wa-api-url" placeholder="https://your-worker.workers.dev"></label><label class="wide">Private Worker admin key<input class="field" id="wa-admin-key" type="password" placeholder="Your private admin key"></label></div>
+<div class="actions"><button class="btn" id="wa-save-config">Save connection</button><button class="btn" id="wa-test-connection">Test connection</button></div><div id="wa-connection-status" class="hint">Not connected. Set up the Worker and Meta credentials first.</div></div>
+<div class="grid panel-grid" style="margin-top:14px"><div class="card"><div class="section-title"><h2>Permission tracking</h2></div><p class="hint">Record explicit permission and how it was obtained on each lead before sending anything.</p><div class="kpi-list"><div class="kpi"><span>Eligible opted-in leads</span><b id="wa-optin-count">0</b></div><div class="kpi"><span>Not eligible</span><b id="wa-nooptin-count">0</b></div><div class="kpi"><span>Queued in this browser</span><b id="wa-queued-count">0</b></div></div></div>
+<div class="card"><div class="section-title"><h2>Queue messages</h2></div><p class="hint">Queue leads with a valid number and recorded opt-in. The Worker sends one approved WhatsApp template per scheduled run.</p><label class="hint" style="display:flex;gap:9px;align-items:flex-start"><input id="wa-confirm-consent" type="checkbox" style="margin-top:3px"> I confirm all selected contacts explicitly opted in.</label><div class="actions"><button class="btn primary" id="wa-queue-optins">Queue opted-in leads</button><button class="btn" id="wa-refresh-queue">Refresh queue</button></div><div id="wa-queue-status" class="hint">Nothing queued yet.</div></div></div>
+<div class="card" style="margin-top:14px"><div class="section-title"><h2>Delivery queue</h2></div><div id="wa-queue-list" class="activity"><div class="empty">Connect your Worker to view queue activity.</div></div></div>
+<div class="card" style="margin-top:14px"><div class="section-title"><h2>Setup checklist</h2></div><ol class="hint"><li>Deploy the files in <b>worker/</b> to Cloudflare Workers and create the D1 database.</li><li>Configure Worker secrets for your private admin key and Meta WhatsApp credentials.</li><li>Create a Meta-approved WhatsApp template with three body variables: business, niche and city.</li><li>Enter your Worker URL and admin key above, then test the connection.</li><li>Record genuine opt-in evidence for each contact before queueing.</li></ol><p class="hint">Never put Meta access tokens in GitHub or this page. Because you're under 18, an adult may need to help with Meta Business account setup and any legal or billing steps.</p></div>
 </section>
 <section class="view" id="view-settings">
 <div class="grid panel-grid">
