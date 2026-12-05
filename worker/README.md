@@ -45,6 +45,7 @@ From the repository root, open a terminal in the `worker` directory.
    npx wrangler secret put WA_ACCESS_TOKEN
    npx wrangler secret put WA_PHONE_NUMBER_ID
    npx wrangler secret put WA_VERIFY_TOKEN
+   npx wrangler secret put META_APP_SECRET
    npx wrangler secret put WA_TEMPLATE_NAME
    ```
 
@@ -69,7 +70,7 @@ The admin key is stored in this browser's local storage. Use this only on a devi
 
 ## Meta webhook
 
-Configure the WhatsApp webhook callback URL as `https://YOUR-WORKER.workers.dev/webhook`, use the same `WA_VERIFY_TOKEN`, and subscribe to the `messages` field. The webhook handles STOP/UNSUBSCRIBE/CANCEL/QUIT text replies.
+Configure the WhatsApp webhook callback URL as `https://YOUR-WORKER.workers.dev/webhook`, use the same `WA_VERIFY_TOKEN`, and subscribe to the `messages` field. The webhook verifies Meta's `X-Hub-Signature-256` using `META_APP_SECRET` before handling STOP/UNSUBSCRIBE/CANCEL/QUIT text replies.
 
 ## Important limits
 
