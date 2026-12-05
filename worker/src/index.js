@@ -8,8 +8,16 @@ const cors = {
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
 }
-function digits(value) { return String(value || "").replace(/\\D/g, ""); }
+function digits(value) { return String(value || "").replace(/\D/g, ""); }
 function clean(value, max = 180) { return String(value || "").trim().slice(0, max); }
+async function validMetaSignature(request, env, rawBody) {
+  const signature = request.headers.get("X-Hub-Signature-256") || "";
+  if (!env.META_APP_SECRET || !signature.startsWith("sha256=")) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.META_APP_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody)));
+  const hex = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
+  return signature.slice(7) === hex;
+}
 function authorized(request, env) {
   const supplied = request.headers.get("X-Admin-Key") || "";
   return Boolean(env.ADMIN_KEY && supplied.length === env.ADMIN_KEY.length && supplied === env.ADMIN_KEY);
@@ -28,7 +36,10 @@ async function handle(request, env) {
       : new Response("Forbidden", { status: 403 });
   }
   if (url.pathname === "/webhook" && request.method === "POST") {
-    const payload = await request.json().catch(() => ({}));
+    const rawBody = await request.text();
+    if (!await validMetaSignature(request, env, rawBody)) return json({ error: "Invalid Meta webhook signature" }, 401);
+    let payload;
+    try { payload = JSON.parse(rawBody); } catch { return json({ error: "Invalid JSON" }, 400); }
     const messages = (payload.entry || []).flatMap(e => e.changes || []).flatMap(c => c.value?.messages || []);
     for (const message of messages) {
       const body = clean(message.text?.body, 100).toUpperCase();
