@@ -190,7 +190,7 @@ $('clear-data').onclick=()=>{if(confirm('Permanently delete all leads, templates
 
 function waConfig(){return state.settings.waApi||{}}
 function waHeaders(){return {'Content-Type':'application/json','X-Admin-Key':waConfig().key||''}}
-async function waRequest(path,body){const c=waConfig();if(!c.url||!c.key)throw Error('Save your Worker URL and admin key first.');const r=await fetch(c.url.replace(/\\/$/,'')+path,{method:body?'POST':'GET',headers:waHeaders(),body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||('Worker returned '+r.status));return d}
+async function waRequest(path,body){const c=waConfig();if(!c.url||!c.key)throw Error('Save your Worker URL and admin key first.');const r=await fetch((c.url.endsWith('/')?c.url.slice(0,-1):c.url)+path,{method:body?'POST':'GET',headers:waHeaders(),body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||('Worker returned '+r.status));return d}
 function renderWaAutomation(){const eligible=state.leads.filter(l=>l.waOptIn&&l.waConsentSource&&l.phone&&waPhone(l.phone).length>=8);$('wa-optin-count').textContent=eligible.length;$('wa-nooptin-count').textContent=state.leads.length-eligible.length;$('wa-queued-count').textContent=(state.waQueue||[]).length}
 $('wa-save-config').onclick=()=>{state.settings.waApi={url:$('wa-api-url').value.trim(),key:$('wa-admin-key').value.trim()};save();toast('Worker connection settings saved in this browser.')}
 $('wa-test-connection').onclick=async()=>{try{const d=await waRequest('/health');$('wa-connection-status').textContent='Connected: '+(d.service||'Worker reachable')}catch(e){$('wa-connection-status').textContent='Connection failed: '+e.message}}
