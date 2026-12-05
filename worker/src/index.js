@@ -57,7 +57,7 @@ async function handle(request, env) {
       const optedOut = await env.DB.prepare("SELECT phone FROM wa_optouts WHERE phone=?").bind(phone).first();
       if (optedOut) { rejected++; continue; }
       const result = await env.DB.prepare(
-        "INSERT INTO wa_queue(phone,business,niche,city,consent_source,status,created_at,updated_at) VALUES(?,?,?,?,?,'queued',datetime('now'),datetime('now'))"
+        "INSERT OR IGNORE INTO wa_queue(phone,business,niche,city,consent_source,status,created_at,updated_at) VALUES(?,?,?,?,?,'queued',datetime('now'),datetime('now'))"
       ).bind(phone, clean(c.business), clean(c.niche), clean(c.city), clean(c.consent_source, 500)).run();
       if (result.meta?.changes) queued++;
     }
