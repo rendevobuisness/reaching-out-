@@ -1,119 +1,90 @@
 # Reaching Out
 
-A B2B lead discovery, CRM and outreach workspace. The repository is being migrated in stages from its original static GitHub Pages application to a server-backed Next.js platform.
+A B2B lead discovery, CRM and outreach workspace. The repository is migrating in stages from its original static GitHub Pages application to a server-backed Next.js platform.
 
-## Current application
+## Existing GitHub Pages application
 
-The existing GitHub Pages app remains available:
+The existing root `index.html` and Cloudflare Worker are preserved. The static app includes local-first lead management, OpenStreetMap discovery, CSV import/export, JSON backup/restore, and user-reviewed email/WhatsApp drafts. Browser-local records are not automatically synced to the server database.
 
-https://wadietaghzouti20-dot.github.io/reaching-out-/
+## Server-backed application
 
-It currently provides:
-- Local-first lead CRM with search, filters, status updates and duplicate checks.
-- OpenStreetMap business discovery and manual verification.
-- CSV import/export and JSON backup/restore.
-- Personalized email and WhatsApp drafts that the user reviews and sends.
-- Message templates and activity tracking.
-- An optional Cloudflare Worker integration for WhatsApp Business Platform, limited to contacts with documented explicit opt-in.
-
-The static app stores data in the current browser only. It does not provide cloud sync or a shared multi-user database.
-
-## New server-backed architecture
-
-The new application foundation is in `src/app` and uses:
-
-| Layer | Technology |
-|---|---|
-| Web application | Next.js App Router, React, TypeScript |
-| UI | Tailwind CSS, Lucide |
-| Database | PostgreSQL |
-| ORM | Prisma |
-| Background jobs | Redis + BullMQ |
-| Email | Resend adapter |
-| Payments | Provider adapter, optional Stripe |
-| Validation | Zod |
-
-The legacy `index.html` and `worker/` implementation are intentionally preserved during migration.
-
-## Requirements
-
-- Node.js 20.11+
-- pnpm 10+
-- Docker with Compose
-- PostgreSQL and Redis (provided by Compose for local development)
+The new app uses Next.js App Router, TypeScript, Tailwind CSS, PostgreSQL, Prisma, Redis and BullMQ. GitHub Pages can publish static files but cannot host the Next.js server, PostgreSQL or Redis worker. Deploy the server app to a Node.js-compatible host and provision PostgreSQL and Redis separately.
 
 ## Local setup
 
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/rendevobuisness/reaching-out-.git
-   cd reaching-out-
-   ```
-
-2. Install dependencies:
-
-   ```bash
-   pnpm install
-   ```
-
-3. Create your local environment file:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-4. Start PostgreSQL and Redis:
-
-   ```bash
-   docker compose up -d postgres redis
-   ```
-
-5. Generate the Prisma client and apply migrations:
-
-   ```bash
-   pnpm db:generate
-   pnpm db:migrate
-   ```
-
-6. Start the Next.js development server:
-
-   ```bash
-   pnpm dev
-   ```
-
-7. Open http://localhost:3000.
-
-Run the worker separately when its implementation is added:
+Requirements: Node.js 20.11+, pnpm 10+, Docker with Compose.
 
 ```bash
-pnpm worker
+git clone https://github.com/rendevobuisness/reaching-out-.git
+cd reaching-out-
+pnpm install
+cp .env.example .env
+docker compose up -d postgres redis
+pnpm db:generate
+pnpm db:migrate
+pnpm dev
 ```
+
+Open http://localhost:3000.
+
+## Lead API (first server module)
+
+Set `LEAD_API_TOKEN` in the server environment to a long random secret. The API is intentionally disabled until this is configured. Every request must include:
+
+```http
+Authorization: Bearer YOUR_LEAD_API_TOKEN
+```
+
+The first workspace is created automatically using slug `default` and the name in `DEFAULT_WORKSPACE_NAME`.
+
+### Create a lead
+
+```bash
+curl -X POST http://localhost:3000/api/leads \
+  -H "Authorization: Bearer YOUR_LEAD_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "businessName": "Example Physiotherapy",
+    "email": "contact@example.dz",
+    "phone": "+213555000000",
+    "website": "https://example.dz",
+    "niche": "Physiotherapy",
+    "city": "Oran",
+    "country": "Algeria",
+    "source": "MANUAL"
+  }'
+```
+
+### List and filter leads
+
+```bash
+curl "http://localhost:3000/api/leads?page=1&limit=25&city=Oran" \
+  -H "Authorization: Bearer YOUR_LEAD_API_TOKEN"
+```
+
+Optional filters: `q`, `status`, `niche`, `city`. Page size is capped at 100. Duplicate checks normalize email and phone and also compare provider source IDs within the workspace.
 
 ## Environment variables
 
-Copy `.env.example` to `.env`. External API credentials are optional until their corresponding integrations are implemented. Never commit `.env`, API keys, OAuth tokens, database passwords or webhook secrets.
+Copy `.env.example` to `.env`. Never commit secrets. The lead API returns 503 until `LEAD_API_TOKEN` is configured and returns 401 for invalid tokens.
 
-## GitHub Pages compatibility
+## Outreach and data safeguards
 
-GitHub Pages continues to publish the existing root `index.html` through the current Pages workflow. GitHub Pages cannot run the Next.js server, PostgreSQL or Redis worker. The new server-backed app must be deployed to a Node.js-compatible host with separate PostgreSQL and Redis services.
-
-## Data sourcing and outreach safeguards
-
-- Prefer open datasets, user-provided imports and licensed providers for persistent lead records.
-- Respect the source provider's storage, attribution and retention terms.
-- Do not treat a public business phone number as consent to WhatsApp marketing.
-- Respect opt-outs, bounce and complaint signals, local marketing/privacy rules and provider limits.
-- Message tracking is optional and should be disclosed where required.
+- Use user-provided, open, or licensed business data sources and respect their terms, attribution and retention limits.
+- A public phone number is not consent to WhatsApp marketing. Require documented opt-in for WhatsApp campaigns.
+- Respect opt-outs, bounces, complaints, provider sending limits and applicable privacy/marketing rules.
+- Tracking should be optional and disclosed where required.
 - Verify payment webhook signatures and process provider event IDs idempotently.
 
 ## Payments
 
-Stripe is an optional adapter, not a platform requirement. Merchant eligibility and country support must be checked before enabling live payments. Manual/local payment recording can be used independently of Stripe.
+Stripe remains an optional payment adapter. Confirm merchant eligibility and supported countries before enabling live checkout. Manual/local payment recording can be used independently.
 
 ## Project status
 
-This commit establishes the Next.js application shell, local infrastructure configuration and Prisma-ready project foundation. CRM database services, authentication, lead APIs, workers, inbox and payment processing are subsequent modules; the dashboard does not claim those integrations are already live.
+Implemented: Next.js application shell, Prisma data model, database/Redis clients, protected lead list/create API, validation and duplicate checks.
+
+Not yet implemented: user login and workspace membership enforcement, lead scraping integrations, campaign execution, inbox, booking webhooks and payment processing. The current dashboard is a foundation preview, not a live production CRM.
 
 ## License
 
