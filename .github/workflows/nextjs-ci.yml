@@ -39,3 +39,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm build
+
+# Keep the workflow in sync with the workspace configuration.
