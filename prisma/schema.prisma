@@ -1,0 +1,373 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceRole { OWNER ADMIN MEMBER VIEWER }
+enum LeadStatus { NEW CONTACTED ENGAGED QUALIFIED CALL_BOOKED PROPOSAL_SENT NEGOTIATION WON LOST UNSUBSCRIBED ARCHIVED }
+enum LeadSource { MANUAL CSV_IMPORT OPENSTREETMAP OFFICIAL_DIRECTORY LICENSED_PROVIDER WEBSITE REFERRAL API OTHER }
+enum CampaignStatus { DRAFT ACTIVE PAUSED COMPLETED ARCHIVED }
+enum SequenceEnrollmentStatus { ACTIVE PAUSED COMPLETED REPLIED UNSUBSCRIBED BOUNCED FAILED CANCELLED }
+enum MessageDirection { OUTBOUND INBOUND }
+enum MessageChannel { EMAIL SMS WHATSAPP MANUAL }
+enum MessageStatus { DRAFT QUEUED SCHEDULED SENDING SENT DELIVERED OPENED CLICKED REPLIED BOUNCED FAILED }
+enum MessageEventType { SENT DELIVERED OPENED CLICKED REPLIED BOUNCED COMPLAINED UNSUBSCRIBED }
+enum PaymentStatus { PENDING REQUIRES_ACTION PROCESSING SUCCEEDED FAILED CANCELLED REFUNDED PARTIALLY_REFUNDED EXPIRED }
+enum PaymentProvider { STRIPE MANUAL CUSTOM }
+enum BookingStatus { PENDING CONFIRMED CANCELLED COMPLETED NO_SHOW }
+enum IntegrationType { EMAIL PLACES BOOKING PAYMENT NOTIFICATION OTHER }
+enum WebhookStatus { RECEIVED PROCESSING PROCESSED FAILED }
+enum ActivityType { LEAD_CREATED LEAD_UPDATED LEAD_ASSIGNED STATUS_CHANGED NOTE_ADDED MESSAGE_SENT MESSAGE_RECEIVED CAMPAIGN_STARTED CAMPAIGN_PAUSED CALL_BOOKED PAYMENT_CREATED PAYMENT_RECEIVED PAYMENT_FAILED OTHER }
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  name String?
+  passwordHash String?
+  avatarUrl String?
+  emailVerified DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  memberships WorkspaceMember[]
+  assignedLeads Lead[] @relation("AssignedLeads")
+  createdLeads Lead[] @relation("CreatedLeads")
+  createdCampaigns Campaign[] @relation("CampaignCreator")
+  sentMessages Message[] @relation("MessageSender")
+  activityLogs ActivityLog[]
+}
+
+model Workspace {
+  id String @id @default(cuid())
+  name String
+  slug String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  members WorkspaceMember[]
+  leads Lead[]
+  campaigns Campaign[]
+  sequences FollowUpSequence[]
+  messages Message[]
+  payments Payment[]
+  bookings Booking[]
+  integrations Integration[]
+  suppressions Suppression[]
+  webhooks WebhookEvent[]
+  activityLogs ActivityLog[]
+}
+
+model WorkspaceMember {
+  id String @id @default(cuid())
+  workspaceId String
+  userId String
+  role WorkspaceRole @default(MEMBER)
+  createdAt DateTime @default(now())
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Lead {
+  id String @id @default(cuid())
+  workspaceId String
+  businessName String
+  contactName String?
+  email String?
+  normalizedEmail String?
+  phone String?
+  normalizedPhone String?
+  website String?
+  industry String?
+  niche String?
+  city String?
+  region String?
+  country String?
+  source LeadSource @default(MANUAL)
+  sourceId String?
+  sourceUrl String?
+  status LeadStatus @default(NEW)
+  score Int @default(0)
+  estimatedValue Decimal? @db.Decimal(14, 2)
+  currency String @default("DZD")
+  notes String?
+  customFields Json?
+  assignedToId String?
+  createdById String?
+  lastContactedAt DateTime?
+  nextFollowUpAt DateTime?
+  convertedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  assignedTo User? @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy User? @relation("CreatedLeads", fields: [createdById], references: [id], onDelete: SetNull)
+  messages Message[]
+  enrollments SequenceEnrollment[]
+  payments Payment[]
+  bookings Booking[]
+  activityLogs ActivityLog[]
+  @@unique([workspaceId, normalizedEmail])
+  @@index([workspaceId, status])
+  @@index([workspaceId, niche])
+  @@index([workspaceId, city])
+  @@index([workspaceId, normalizedPhone])
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, nextFollowUpAt])
+}
+
+model Campaign {
+  id String @id @default(cuid())
+  workspaceId String
+  createdById String?
+  name String
+  description String?
+  status CampaignStatus @default(DRAFT)
+  channel MessageChannel @default(EMAIL)
+  dailyLimit Int @default(30)
+  timezone String @default("Africa/Algiers")
+  sendingDays Json?
+  startTime String?
+  endTime String?
+  startedAt DateTime?
+  completedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("CampaignCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  sequence FollowUpSequence?
+  messages Message[]
+  enrollments SequenceEnrollment[]
+  @@index([workspaceId, status])
+}
+
+model FollowUpSequence {
+  id String @id @default(cuid())
+  workspaceId String
+  campaignId String @unique
+  name String
+  description String?
+  isActive Boolean @default(false)
+  stopOnReply Boolean @default(true)
+  stopOnUnsubscribe Boolean @default(true)
+  stopOnBounce Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  steps SequenceStep[]
+  enrollments SequenceEnrollment[]
+  @@index([workspaceId])
+}
+
+model SequenceStep {
+  id String @id @default(cuid())
+  sequenceId String
+  stepOrder Int
+  name String?
+  channel MessageChannel @default(EMAIL)
+  subject String?
+  body String
+  delayDays Int @default(0)
+  delayHours Int @default(0)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sequence FollowUpSequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  messages Message[]
+  @@unique([sequenceId, stepOrder])
+  @@index([sequenceId])
+}
+
+model SequenceEnrollment {
+  id String @id @default(cuid())
+  workspaceId String
+  sequenceId String
+  campaignId String
+  leadId String
+  status SequenceEnrollmentStatus @default(ACTIVE)
+  currentStep Int @default(0)
+  enrolledAt DateTime @default(now())
+  nextRunAt DateTime?
+  completedAt DateTime?
+  stoppedAt DateTime?
+  stopReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sequence FollowUpSequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  messages Message[]
+  @@unique([sequenceId, leadId])
+  @@index([workspaceId, status, nextRunAt])
+  @@index([leadId])
+}
+
+model Message {
+  id String @id @default(cuid())
+  workspaceId String
+  leadId String
+  campaignId String?
+  enrollmentId String?
+  stepId String?
+  senderId String?
+  direction MessageDirection
+  channel MessageChannel
+  status MessageStatus @default(DRAFT)
+  fromAddress String?
+  toAddress String?
+  subject String?
+  body String
+  providerId String?
+  threadId String?
+  inReplyTo String?
+  scheduledAt DateTime?
+  sentAt DateTime?
+  deliveredAt DateTime?
+  repliedAt DateTime?
+  error String?
+  metadata Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  enrollment SequenceEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  step SequenceStep? @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  sender User? @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  events MessageEvent[]
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, leadId])
+  @@index([workspaceId, campaignId])
+  @@index([threadId])
+  @@index([providerId])
+  @@index([enrollmentId])
+}
+
+model MessageEvent {
+  id String @id @default(cuid())
+  messageId String
+  type MessageEventType
+  occurredAt DateTime @default(now())
+  linkUrl String?
+  userAgent String?
+  ipHash String?
+  metadata Json?
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  @@index([messageId, type])
+  @@index([occurredAt])
+}
+
+model Payment {
+  id String @id @default(cuid())
+  workspaceId String
+  leadId String
+  provider PaymentProvider @default(MANUAL)
+  status PaymentStatus @default(PENDING)
+  amount Decimal @db.Decimal(14, 2)
+  currency String @default("DZD")
+  description String?
+  providerCustomerId String?
+  providerPaymentId String? @unique
+  providerSessionId String? @unique
+  paymentUrl String?
+  invoiceUrl String?
+  paidAt DateTime?
+  refundedAt DateTime?
+  expiresAt DateTime?
+  metadata Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  @@index([workspaceId, status])
+  @@index([workspaceId, createdAt])
+  @@index([leadId])
+}
+
+model Booking {
+  id String @id @default(cuid())
+  workspaceId String
+  leadId String
+  externalId String?
+  provider String?
+  title String?
+  meetingUrl String?
+  status BookingStatus @default(PENDING)
+  startsAt DateTime
+  endsAt DateTime?
+  timezone String @default("Africa/Algiers")
+  notes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  @@unique([provider, externalId])
+  @@index([workspaceId, startsAt])
+  @@index([leadId, status])
+}
+
+model Integration {
+  id String @id @default(cuid())
+  workspaceId String
+  type IntegrationType
+  provider String
+  name String
+  isActive Boolean @default(false)
+  credentials Json?
+  settings Json?
+  lastSyncAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([workspaceId, provider])
+  @@index([workspaceId, type])
+}
+
+model Suppression {
+  id String @id @default(cuid())
+  workspaceId String
+  email String?
+  phone String?
+  reason String
+  source String?
+  createdAt DateTime @default(now())
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  @@unique([workspaceId, email])
+  @@index([workspaceId, phone])
+}
+
+model WebhookEvent {
+  id String @id @default(cuid())
+  workspaceId String?
+  provider String
+  eventId String
+  eventType String
+  status WebhookStatus @default(RECEIVED)
+  payload Json?
+  attempts Int @default(0)
+  lastError String?
+  receivedAt DateTime @default(now())
+  processedAt DateTime?
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  @@unique([provider, eventId])
+  @@index([status, receivedAt])
+}
+
+model ActivityLog {
+  id String @id @default(cuid())
+  workspaceId String
+  leadId String?
+  userId String?
+  type ActivityType
+  description String?
+  metadata Json?
+  createdAt DateTime @default(now())
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lead Lead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([workspaceId, createdAt])
+  @@index([leadId, createdAt])
+}
