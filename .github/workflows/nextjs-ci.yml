@@ -26,13 +26,13 @@ jobs:
       LEAD_API_TOKEN: ci-only-placeholder-token
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: pnpm
+      - name: Enable pnpm with Corepack
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.0.0 --activate
       - run: pnpm install
       - run: pnpm exec prisma validate
       - run: pnpm db:generate
